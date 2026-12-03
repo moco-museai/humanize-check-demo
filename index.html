@@ -319,6 +319,29 @@ window.HC = (function () {
   }
 
   /* ---------- 機能④ 一括置換（候補生成・プレビュー・適用） ---------- */
+  /* 保護領域： コードブロック（フェンス内）・引用行・インラインコード・URL の範囲。
+     この範囲と重なる置換候補は除外し、コードやURLを置換で壊さない（仕様§2 機能④）。 */
+  function protectedRanges(text) {
+    var ranges = [];
+    var lines = String(text).split("\n");
+    var pos = 0, inFence = false, fenceStart = 0;
+    lines.forEach(function (line) {
+      var start = pos, end = pos + line.length;
+      if (/^\s*```/.test(line)) {
+        if (!inFence) { inFence = true; fenceStart = start; }
+        else { inFence = false; ranges.push([fenceStart, end]); }
+      } else if (!inFence && /^\s*>/.test(line)) {
+        ranges.push([start, end]);
+      }
+      pos = end + 1;
+    });
+    if (inFence) ranges.push([fenceStart, text.length]);
+    var re = /`[^`\n]*`|https?:\/\/[^\s]+/g, m;
+    while ((m = re.exec(text)) !== null) {
+      ranges.push([m.index, m.index + m[0].length]);
+    }
+    return ranges;
+  }
   function buildReplacements(text, pairs, teikei) {
     var cands = [];
     (pairs || []).forEach(function (pair) {
@@ -332,6 +355,10 @@ window.HC = (function () {
       findAll(text, pair[0]).forEach(function (idx) {
         cands.push({ start: idx, end: idx + pair[0].length, from: pair[0], to: pair[1], kind: "teikei" });
       });
+    });
+    var prot = protectedRanges(text);
+    cands = cands.filter(function (c) {
+      return !prot.some(function (r) { return c.start < r[1] && r[0] < c.end; });
     });
     cands.sort(function (a, b) { return (a.start - b.start) || ((b.end - b.start) - (a.end - a.start)); });
     var accepted = [], lastEnd = -1;
@@ -675,7 +702,7 @@ window.HC = (function () {
     cpLen: cpLen, escapeHtml: escapeHtml, lineOf: lineOf, findAll: findAll,
     scanPhrases: scanPhrases, rhythmReport: rhythmReport, splitSentences: splitSentences, detectEnding: detectEnding,
     pairOccurrences: pairOccurrences, checkYure: checkYure, checkForbidden: checkForbidden,
-    buildReplacements: buildReplacements, previewHtml: previewHtml, applyReplacements: applyReplacements,
+    buildReplacements: buildReplacements, previewHtml: previewHtml, applyReplacements: applyReplacements, protectedRanges: protectedRanges,
     weightedLength: weightedLength, splitForX: splitForX, segmentGraphemes: segmentGraphemes,
     convertNote: convertNote, convertBlog: convertBlog, markdownToHtml: markdownToHtml,
     exportSettings: exportSettings, importSettings: importSettings, analyze: analyze
