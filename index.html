@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Humanize-Check 体験版デモ｜AI原稿 高速整形＆チェックツール</title>
+<style>
+  :root { --line:#d8dce2; --accent:#2563eb; --bg:#f6f7f9; --del:#ffd7d5; --ins:#d3f8db; --warn:#b45309; }
+  * { box-sizing: border-box; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Meiryo, sans-serif; margin:0; background:var(--bg); color:#1f2430; line-height:1.7; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 22px; margin: 8px 0 2px; }
+  .sub { color:#5b6472; font-size: 13px; margin: 0 0 6px; }
+  .notice { background:#fff7e6; border:1px solid #f0d9a8; border-radius:8px; padding:8px 12px; font-size:13px; margin:10px 0 16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 10px; border-left:4px solid var(--accent); padding-left:8px; }
+  .card h3 { font-size:14px; margin:14px 0 6px; }
+  textarea { width:100%; font-family: inherit; font-size:14px; line-height:1.7; border:1px solid var(--line); border-radius:8px; padding:10px; background:#fff; }
+  #inputText { min-height: 220px; }
+  #outputText { min-height: 220px; background:#fbfcfe; }
+  button { font-size:14px; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; margin:2px 4px 2px 0; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:bold; }
+  button:disabled { opacity:.45; cursor:default; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; }
+  .meta { font-size:12px; color:#5b6472; }
+  select, input[type="number"], input[type="text"] { font-size:14px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; }
+  table.dict { border-collapse: collapse; width:100%; font-size:13px; }
+  table.dict th, table.dict td { border:1px solid var(--line); padding:4px 6px; text-align:left; }
+  table.dict input { width:100%; border:none; font-size:13px; padding:2px; }
+  ul.results, ul.warnings { margin:6px 0; padding-left:20px; font-size:14px; }
+  ul.warnings li { color: var(--warn); }
+  .badge { display:inline-block; font-size:11px; border:1px solid var(--line); border-radius:999px; padding:0 8px; margin-right:6px; color:#5b6472; }
+  #diffPreview { border:1px solid var(--line); border-radius:8px; padding:12px; background:#fbfcfe; font-size:14px; white-space:normal; word-break:break-all; }
+  del.hc-del { background:var(--del); text-decoration: line-through; padding:0 2px; }
+  ins.hc-ins { background:var(--ins); text-decoration:none; padding:0 2px; }
+  .xpost { border:1px solid var(--line); border-radius:8px; padding:10px; margin:8px 0; background:#fbfcfe; }
+  .xpost .cnt { font-size:12px; color:#5b6472; text-align:right; }
+  .metric { font-size:14px; margin:2px 0; }
+  .verdict { font-weight:bold; }
+  .hidden { display:none; }
+  .small { font-size:12px; color:#5b6472; }
+  details summary { cursor:pointer; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Humanize-Check <span style="font-size:14px;color:#2563eb">体験版デモ</span></h1>
+  <p class="sub">AI原稿の「公開前の手直し」を一括処理する、高速整形＆チェックツールの体験版デモです。チェック → 一括置換 → 媒体別の書き出し、の流れをそのまま試せます。</p>
+  <div class="notice"><strong>動作環境：PCブラウザ専用（Windows / Mac）・スマホ非対応です。</strong>処理はすべてお使いの端末の中で完結し、原稿がサーバーへ送信されることはありません。</div>
+  <div class="notice" style="background:#eef4ff;border-color:#b9cdf5"><strong>これはWeb体験版デモです。</strong>原稿はサンプル固定（編集できません）で、辞書は一部のみ搭載しています。製品版では、自分の原稿を自由に貼り付けでき、辞書の全量＋編集・保存（JSON）が使えます。<br>製品版（note有料記事・¥500／買い切り・追記型）はこちら：<a href="#" onclick="return false;">【リンク：note販売記事（公開時に設定）】</a></div>
+  
+
+  <div class="card">
+    <h2>1. 原稿（体験版デモではサンプル固定）</h2>
+    <textarea id="inputText" readonly placeholder="体験版デモではサンプル原稿が固定で入っています"></textarea>
+    <p class="small">体験版デモでは原稿はサンプル固定で、編集・ファイル読み込みはできません。製品版では自分の原稿の貼り付けと .md / .txt ファイルの読み込みができます。</p>
+    <div class="row">
+      <button id="btnSample" type="button">サンプル原稿を入れる</button>
+      <label>ファイルから読む（.md / .txt）<input type="file" id="fileInput" accept=".md,.txt,text/plain,text/markdown"></label>
+      <button id="btnClearInput" type="button">クリア</button>
+      <span class="meta" id="inputMeta">0 字</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. チェックする（表記ゆれ・禁止ワード／AI言い回し）</h2>
+    <div class="row">
+      <button id="btnCheck" class="primary" type="button">チェックする</button>
+      <span class="meta">体験版デモの辞書は一部のみ・編集不可です（製品版は全量＋編集・保存が可能）</span>
+    </div>
+    <div id="checkResults"><p class="small">まだチェックしていません。</p></div>
+  </div>
+
+  <div class="card">
+    <h2>3. 一括置換（差分プレビュー付き）</h2>
+    <p class="small">対象は安全な置換だけです：表記ゆれの統一形への置換と、冗長な定型句の短縮。プレビューで差分を確認してから実行します。実行後は「元に戻す」で取り消せます。</p>
+    <div class="row">
+      <button id="btnPreview" class="primary" type="button">置換プレビューを作る</button>
+      <button id="btnApplyReplace" type="button" disabled>この内容で一括置換する</button>
+      <button id="btnCancelPreview" type="button" disabled>やめる</button>
+      <button id="btnUndo" type="button" disabled>元に戻す</button>
+    </div>
+    <div id="diffPreview" class="hidden"></div>
+    <p class="meta" id="replaceMeta"></p>
+  </div>
+
+  <div class="card">
+    <h2>4. 媒体別に書き出す</h2>
+    <div class="row">
+      <label>形式
+        <select id="formatSelect">
+          <option value="note">note用</option>
+          <option value="x">Xスレッド用</option>
+          <option value="blog">ブログ・WordPress用（Markdown）</option>
+          <option value="bloghtml">ブログ・WordPress用（HTML）</option>
+        </select>
+      </label>
+      <button id="btnConvert" class="primary" type="button">変換する</button>
+      <button id="btnCopy" type="button">結果をコピー</button>
+      <button id="btnDownload" type="button">結果をダウンロード</button>
+    </div>
+    <div id="xCountNote" class="meta hidden">Xの字数カウントは自前実装による<strong>目安カウント</strong>です（公式の数え方と完全には一致しない場合があります）。</div>
+    <ul class="warnings" id="convertWarnings"></ul>
+    <textarea id="outputText" placeholder="変換結果がここに表示されます"></textarea>
+    <div id="xPosts"></div>
+  </div>
+
+  <div class="card">
+    <h2>辞書と設定（体験版デモでは参照のみ）</h2>
+    <p class="small">体験版デモでは辞書は一部のみを表示し、編集・追加・JSON保存はできません。製品版では辞書の全量（AIフレーズ50語・表記ゆれ20組）が使え、自由に編集・保存できます。</p>
+    <h3>表記ゆれ辞書（ゆれの組 → 統一形）</h3>
+    <p class="small">同じ文書の中に複数の表記が混在しているときだけ検出します。行の追加・削除ができます。</p>
+    <table class="dict">
+      <thead><tr><th style="width:55%">ゆれの組（「 / 」区切り）</th><th style="width:30%">統一形</th><th></th></tr></thead>
+      <tbody id="yureTableBody"></tbody>
+    </table>
+    <div class="row"><button id="btnAddYure" type="button">＋ 組を追加</button></div>
+    <h3>禁止ワード（1行に1語）</h3>
+    <textarea id="forbiddenInput" rows="4" placeholder="使わないと決めた語を、1行に1語ずつ入れてください（初期状態は空です）"></textarea>
+    <h3>変換の設定</h3>
+    <div class="row">
+      <label>Xの1ポスト上限（重み付き）<input type="number" id="xLimitInput" value="280" min="20" max="2000" style="width:90px"></label>
+      <label><input type="checkbox" id="noteTableList" checked> note用変換で表を箇条書きに変換する</label>
+    </div>
+    <h3>設定・辞書の保存（JSON）</h3>
+    <p class="small">辞書と設定はJSONファイルに書き出して保存するのが標準です（ブラウザの一時保存は、環境によって消えることがあります）。</p>
+    <div class="row">
+      <button id="btnExport" type="button">JSONを書き出す</button>
+      <label>JSONを読み込む<input type="file" id="importFile" accept=".json,application/json"></label>
+    </div>
+    <p class="meta" id="settingsMeta"></p>
+  </div>
+
+  <div class="card" style="text-align:center">
+    <p style="margin:4px 0"><strong>製品版『Humanize-Check』</strong>（note有料記事・¥500／買い切り・追記型）</p>
+    <p class="small" style="margin:4px 0">自分の原稿をそのまま貼り付け／ファイル読み込み、辞書の全量＋編集・保存（JSON）に対応。処理は端末内で完結し、外部送信はしません。</p>
+    <p style="margin:8px 0 4px"><a href="#" onclick="return false;">【リンク：note販売記事（公開時に設定）】</a></p>
+  </div>
+
+  <p class="small">Humanize-Check（仮題）｜ AI言い回しの検出は補助機能です。検出結果を見て直すかどうかは、書き手ご自身の判断にお任せしています。</p>
+</div>
+
+<script id="hc-core">
+"use strict";
+/* ============================================================
+   Humanize-Check コアロジック（UIから分離し、単体テスト可能に）
+   ============================================================ */
+window.HC = (function () {
+
+  /* ---------- ユーティリティ ---------- */
+  function cpLen(s) { return [...s].length; }
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function lineOf(text, index) {
+    let n = 1;
+    for (let i = 0; i < index && i < text.length; i++) { if (text[i] === "\n") n++; }
+    return n;
+  }
+  function findAll(text, needle) {
+    const out = [];
+    if (!needle) return out;
+    let i = 0;
+    for (;;) {
+      const j = text.indexOf(needle, i);
+      if (j < 0) break;
+      out.push(j);
+      i = j + needle.length;
+    }
+    return out;
+  }
+
+  /* ---------- 機能① AI頻出フレーズ辞書（体験版デモでは50語のうち15語のみ搭載） ---------- */
+  var AI_PHRASES = [
+    ["近年", "いつの話か具体的に書く。書けなければ文ごと削除する"],
+    ["注目されています", "誰が注目しているのか主語を書く。書けなければ削除する"],
+    ["注目されている", "誰が注目しているのか主語を書く。書けなければ削除する"],
+    ["話題になっています", "主語と場面を書く。書けなければ削除する"],
+    ["と言われています", "言い切るか、「自分はこう思う」に変える"],
+    ["と言えるでしょう", "言い切るか、弱めるなら1か所だけにする"],
+    ["重要なのは", "前置きを消して、本題から書き始める"],
+    ["大切です", "なぜ大切かを場面で見せる"],
+    ["ポイントは", "前置きを消して、本題から書き始める"],
+    ["まとめると", "まとめの合図なしで終える"],
+    ["以上のように", "まとめの合図なしで終える"],
+    ["結論として", "まとめの合図なしで終える"],
+    ["いかがでしょうか", "疑問形で締めず、自分の判断で締める"],
+    ["することができます", "「できる」に短縮する"],
+    ["することが大切", "具体的な行動に書き換える"]
+  ];
+
+  /* ---------- 機能② 表記ゆれ初期辞書（体験版デモでは20組のうち6組のみ搭載） ---------- */
+  var DEFAULT_YURE = [
+    { variants: ["サーバ", "サーバー"], canonical: "サーバー" },
+    { variants: ["コンピュータ", "コンピューター"], canonical: "コンピューター" },
+    { variants: ["ユーザ", "ユーザー"], canonical: "ユーザー" },
+    { variants: ["プリンタ", "プリンター"], canonical: "プリンター" },
+    { variants: ["メーカ", "メーカー"], canonical: "メーカー" },
+    { variants: ["エディタ", "エディター"], canonical: "エディタ" }
+  ];
+
+  /* ---------- 機能④ 一括置換の対象（安全領域の定型句短縮） ---------- */
+  var TEIKEI = [
+    ["と言えるでしょう", "です"],
+    ["することができます", "できます"],
+    ["することが可能です", "できます"],
+    ["高めることができます", "高められます"],
+    ["整えることができます", "整えられます"],
+    ["有効に活用する", "使う"],
+    ["有効に活用できます", "使えます"],
+    ["必要不可欠です", "必要です"],
+    ["まず、", ""],
+    ["さらに、", ""],
+    ["そのため、", ""]
+  ];
+
+  /* ---------- 機能① フレーズ検出（ai_phrase_scan.py の移植：独立カウント） ---------- */
+  function scanPhrases(text, dict) {
+    dict = dict || AI_PHRASES;
+    var hits = [], total = 0;
+    dict.forEach(function (pair) {
+      var phrase = pair[0], hint = pair[1];
+      var idxs = findAll(text, phrase);
+      if (idxs.length) {
+        hits.push({ phrase: phrase, count: idxs.length, hint: hint, lines: idxs.map(function (i) { return lineOf(text, i); }) });
+        total += idxs.length;
+      }
+    });
+    hits.sort(function (a, b) { return b.count - a.count; });
+    var stripped = text.replace(/\n/g, "").replace(/ /g, "").replace(/　/g, "");
+    var chars = cpLen(stripped);
+    var density = chars > 0 ? (total / chars * 1000) : 0;
+    return { total: total, chars: chars, density: density, hits: hits };
+  }
+
+  /* ---------- 機能① リズム指標（rhythm_report.py の移植） ---------- */
+  var ENDING_PATTERNS = ["気がする", "と思う", "でしょう", "ください", "ました", "でした",
+    "ものだ", "ことだ", "である", "ます", "です", "ない", "た", "だ", "か"];
+  function splitSentences(text) {
+    var flat = text.replace(/\n/g, "").replace(/ /g, "").replace(/　/g, "");
+    return flat.split(/(?<=[。！？])/).filter(function (p) { return p.length > 0; });
+  }
+  function detectEnding(sentence) {
+    var body = sentence.replace(/[。！？]+$/, "");
+    for (var i = 0; i < ENDING_PATTERNS.length; i++) {
+      if (body.endsWith(ENDING_PATTERNS[i])) return ENDING_PATTERNS[i];
+    }
+    return "その他";
+  }
+  function rhythmReport(text) {
+    var sentences = splitSentences(text);
+    if (sentences.length === 0) return null;
+    var lengths = sentences.map(cpLen);
+    var mean = lengths.reduce(function (a, b) { return a + b; }, 0) / lengths.length;
+    var variance = lengths.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / lengths.length;
+    var std = Math.sqrt(variance);
+    var cv = mean ? std / mean : 0;
+    var endings = sentences.map(detectEnding);
+    var maxRun = 1, run = 1;
+    for (var i = 1; i < endings.length; i++) {
+      if (endings[i] === endings[i - 1]) { run++; if (run > maxRun) maxRun = run; } else { run = 1; }
+    }
+    return {
+      count: sentences.length,
+      chars: lengths.reduce(function (a, b) { return a + b; }, 0),
+      mean: mean, std: std, cv: cv,
+      min: Math.min.apply(null, lengths), max: Math.max.apply(null, lengths),
+      endingTypes: Array.from(new Set(endings)).sort(),
+      maxRun: maxRun,
+      sentences: sentences.map(function (s, i) { return { text: s, length: lengths[i], ending: endings[i] }; }),
+      needsFix: (cv < 0.30) || (maxRun >= 3)
+    };
+  }
+
+  /* ---------- 機能② 表記ゆれ・禁止ワード ----------
+     表記ゆれは「サーバ」が「サーバー」の部分文字列になるため、単純な部分文字列検索では
+     誤検出する。最長一致で走査し、出現形を正しく切り分ける。 */
+  function pairOccurrences(text, pair) {
+    var forms = pair.variants.slice().sort(function (a, b) { return b.length - a.length; });
+    var out = [];
+    var i = 0;
+    while (i < text.length) {
+      var matched = null;
+      for (var k = 0; k < forms.length; k++) {
+        if (forms[k] && text.startsWith(forms[k], i)) { matched = forms[k]; break; }
+      }
+      if (matched) { out.push({ form: matched, index: i }); i += matched.length; }
+      else { i++; }
+    }
+    return out;
+  }
+  function checkYure(text, pairs) {
+    var results = [];
+    (pairs || []).forEach(function (pair) {
+      var occ = pairOccurrences(text, pair);
+      var present = new Set(occ.map(function (o) { return o.form; }));
+      if (present.size >= 2) {
+        occ.forEach(function (o) {
+          if (o.form !== pair.canonical) {
+            results.push({ kind: "yure", line: lineOf(text, o.index), word: o.form, candidate: pair.canonical, index: o.index });
+          }
+        });
+      }
+    });
+    results.sort(function (a, b) { return a.index - b.index; });
+    return results;
+  }
+  function checkForbidden(text, words) {
+    var results = [];
+    (words || []).forEach(function (w) {
+      if (!w) return;
+      findAll(text, w).forEach(function (idx) {
+        results.push({ kind: "forbidden", line: lineOf(text, idx), word: w, candidate: "禁止ワード", index: idx });
+      });
+    });
+    results.sort(function (a, b) { return a.index - b.index; });
+    return results;
+  }
+
+  /* ---------- 機能④ 一括置換（候補生成・プレビュー・適用） ---------- */
+  function buildReplacements(text, pairs, teikei) {
+    var cands = [];
+    (pairs || []).forEach(function (pair) {
+      pairOccurrences(text, pair).forEach(function (o) {
+        if (o.form !== pair.canonical) {
+          cands.push({ start: o.index, end: o.index + o.form.length, from: o.form, to: pair.canonical, kind: "yure" });
+        }
+      });
+    });
+    (teikei || TEIKEI).forEach(function (pair) {
+      findAll(text, pair[0]).forEach(function (idx) {
+        cands.push({ start: idx, end: idx + pair[0].length, from: pair[0], to: pair[1], kind: "teikei" });
+      });
+    });
+    cands.sort(function (a, b) { return (a.start - b.start) || ((b.end - b.start) - (a.end - a.start)); });
+    var accepted = [], lastEnd = -1;
+    cands.forEach(function (c) { if (c.start >= lastEnd) { accepted.push(c); lastEnd = c.end; } });
+    return accepted;
+  }
+  function previewHtml(text, reps) {
+    var html = "", pos = 0;
+    reps.forEach(function (r) {
+      html += escapeHtml(text.slice(pos, r.start));
+      html += '<del class="hc-del">' + escapeHtml(r.from) + '</del><ins class="hc-ins">' + escapeHtml(r.to) + '</ins>';
+      pos = r.end;
+    });
+    html += escapeHtml(text.slice(pos));
+    return html.replace(/\n/g, "<br>");
+  }
+  function applyReplacements(text, reps) {
+    var sorted = reps.slice().sort(function (a, b) { return b.start - a.start; });
+    var out = text;
+    sorted.forEach(function (r) { out = out.slice(0, r.start) + r.to + out.slice(r.end); });
+    return out;
+  }
+
+  /* ---------- 機能③ X 重み付きカウント（公式方式の近似。「目安カウント」） ---------- */
+  var URL_RE = /https?:\/\/[^\s]+/g;
+  function charWeight(cp) {
+    if (cp <= 4351) return 1;
+    if (cp >= 8192 && cp <= 8205) return 1;
+    if (cp >= 8208 && cp <= 8223) return 1;
+    if (cp >= 8242 && cp <= 8247) return 1;
+    return 2;
+  }
+  var graphemeSeg = null;
+  try { graphemeSeg = new Intl.Segmenter("ja", { granularity: "grapheme" }); } catch (e) { graphemeSeg = null; }
+  function segmentGraphemes(s) {
+    if (graphemeSeg) {
+      var out = [];
+      var it = graphemeSeg.segment(s);
+      for (var seg of it) out.push(seg.segment);
+      return out;
+    }
+    return Array.from(s);
+  }
+  function weightedLength(text) {
+    var norm = String(text).normalize("NFC");
+    var total = 0;
+    var noUrl = norm.replace(URL_RE, function () { total += 23; return ""; });
+    segmentGraphemes(noUrl).forEach(function (g) {
+      var w = 0;
+      for (var ch of g) { var cw = charWeight(ch.codePointAt(0)); if (cw > w) w = cw; }
+      total += w;
+    });
+    return total;
+  }
+  function splitSentencesForX(text) {
+    var units = [];
+    text.split("\n").forEach(function (para, pi) {
+      if (para === "") return;
+      var parts = para.split(/(?<=[。！？])/).filter(function (p) { return p.length > 0; });
+      if (parts.length === 0) parts = [para];
+      parts.forEach(function (p, si) { units.push({ text: p, nlBefore: pi > 0 && si === 0 }); });
+    });
+    return units;
+  }
+  function splitLongUnit(s, budget) {
+    var parts = s.split(/(?<=、)/).filter(function (p) { return p.length > 0; });
+    if (parts.length === 0) parts = [s];
+    var chunks = [], cur = "";
+    parts.forEach(function (p) {
+      if (weightedLength(cur + p) <= budget) { cur += p; return; }
+      if (cur) { chunks.push(cur); cur = ""; }
+      if (weightedLength(p) <= budget) { cur = p; return; }
+      var rest = p;
+      while (weightedLength(rest) > budget) {
+        var gs = segmentGraphemes(rest), acc = "", aw = 0, consumed = 0;
+        for (var gi = 0; gi < gs.length; gi++) {
+          var gw = weightedLength(gs[gi]);
+          if (aw + gw > budget && consumed > 0) break;
+          acc += gs[gi]; aw += gw; consumed++;
+          if (aw > budget) break;
+        }
+        if (consumed === 0) { acc = gs[0]; consumed = 1; }
+        chunks.push(acc);
+        rest = gs.slice(consumed).join("");
+      }
+      cur = rest;
+    });
+    if (cur) chunks.push(cur);
+    return chunks;
+  }
+  function packUnits(text, budget) {
+    var units = splitSentencesForX(text);
+    var posts = [], cur = "";
+    function flush() { if (cur !== "") { posts.push(cur); cur = ""; } }
+    units.forEach(function (u) {
+      var sep = (cur !== "" && u.nlBefore) ? "\n" : "";
+      var candidate = cur + sep + u.text;
+      if (weightedLength(candidate) <= budget) { cur = candidate; return; }
+      flush();
+      if (weightedLength(u.text) <= budget) { cur = u.text; return; }
+      var chunks = splitLongUnit(u.text, budget);
+      chunks.forEach(function (c, ci) {
+        if (ci < chunks.length - 1) { posts.push(c); } else { cur = c; }
+      });
+    });
+    flush();
+    return posts;
+  }
+  function splitForX(text, limit) {
+    limit = limit || 280;
+    var trimmed = String(text).replace(/\n+$/, "");
+    if (!trimmed.trim()) return { posts: [], counts: [] };
+    var N = 1, posts = null;
+    for (var iter = 0; iter < 6; iter++) {
+      var suffixW = weightedLength(" (" + N + "/" + N + ")");
+      var budget = Math.max(10, limit - suffixW);
+      posts = packUnits(trimmed, budget);
+      if (posts.length === N) break;
+      N = posts.length;
+    }
+    var finalPosts = posts.map(function (p, i) { return p + " (" + (i + 1) + "/" + N + ")"; });
+    return { posts: finalPosts, counts: finalPosts.map(weightedLength) };
+  }
+
+  /* ---------- 機能③ note用変換 ---------- */
+  function processInline(line) {
+    var codeSpans = [];
+    var s = line.replace(/`([^`]*)`/g, function (m, c) { codeSpans.push(c); return "\u0001" + (codeSpans.length - 1) + "\u0001"; });
+    var stray = 0;
+    if (s.indexOf("`") >= 0) { stray = (s.match(/`/g) || []).length; s = s.replace(/`/g, ""); }
+    var codeCount = codeSpans.length + stray;
+    var bolds = [];
+    s = s.replace(/\*\*([^*]+)\*\*/g, function (m) { bolds.push(m); return "\u0002" + (bolds.length - 1) + "\u0002"; });
+    var italicCount = 0;
+    s = s.replace(/\*([^*\n]+)\*/g, function (m, c) { italicCount++; return c; });
+    s = s.replace(/\u0002(\d+)\u0002/g, function (m, n) { return bolds[Number(n)]; });
+    s = s.replace(/\u0001(\d+)\u0001/g, function (m, n) { return codeSpans[Number(n)]; });
+    return { line: s, codeCount: codeCount, italicCount: italicCount };
+  }
+  function convertNote(text, opts) {
+    opts = opts || {};
+    var tableToList = opts.tableToList !== false;
+    var lines = String(text).split("\n");
+    var out = [], warnings = [];
+    var inFence = false;
+    var i = 0;
+    function isTableSep(l) {
+      var t = l.trim();
+      return t.indexOf("|") >= 0 && t.indexOf("-") >= 0 && /^\|?[\s:\-\|]+\|?$/.test(t);
+    }
+    while (i < lines.length) {
+      var line = lines[i];
+      if (/^\s*```/.test(line)) { inFence = !inFence; out.push(line); i++; continue; }
+      if (inFence) { out.push(line); i++; continue; }
+      if (line.indexOf("|") >= 0 && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        var rows = [line, lines[i + 1]];
+        i += 2;
+        while (i < lines.length && lines[i].indexOf("|") >= 0 && lines[i].trim() !== "") { rows.push(lines[i]); i++; }
+        warnings.push({ type: "table", message: tableToList ? "表を箇条書きに変換しました（noteでは表が崩れるため）" : "表が含まれています（noteでは崩れます。そのまま出力しました）", count: 1 });
+        if (tableToList) {
+          var dataRows = [rows[0]].concat(rows.slice(2));
+          dataRows.forEach(function (r) {
+            var cells = r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); });
+            out.push("- " + cells.join(" / "));
+          });
+        } else {
+          rows.forEach(function (r) { out.push(r); });
+        }
+        continue;
+      }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+        out.push("＊＊＊");
+        warnings.push({ type: "hr", message: "水平線を区切り行「＊＊＊」に変換しました", count: 1 });
+        i++; continue;
+      }
+      var res = processInline(line);
+      if (res.codeCount > 0) warnings.push({ type: "inlinecode", message: "インラインコードのバッククォートを除去しました（" + res.codeCount + "件）", count: res.codeCount });
+      if (res.italicCount > 0) warnings.push({ type: "italic", message: "斜体の * を除去しました（" + res.italicCount + "件）", count: res.italicCount });
+      out.push(res.line);
+      i++;
+    }
+    /* 引用ブロックの後に空行を自動挿入（フェンス内は対象外） */
+    var final = [], quoteFix = 0, fence2 = false;
+    for (var j = 0; j < out.length; j++) {
+      var cur = out[j];
+      if (/^\s*```/.test(cur)) { fence2 = !fence2; final.push(cur); continue; }
+      final.push(cur);
+      if (!fence2 && /^\s*>/.test(cur)) {
+        var next = out[j + 1];
+        if (next !== undefined && !/^\s*>/.test(next) && next.trim() !== "" && !/^\s*```/.test(next)) {
+          final.push("");
+          quoteFix++;
+        }
+      }
+    }
+    if (quoteFix > 0) warnings.push({ type: "quote", message: "引用ブロックの後に空行を自動挿入しました（" + quoteFix + "件）", count: quoteFix });
+    return { text: final.join("\n"), warnings: warnings };
+  }
+
+  /* ---------- 機能③ ブログ用変換 ---------- */
+  function inlineHtml(s) {
+    var codes = [];
+    var t = escapeHtml(s);
+    t = t.replace(/`([^`]*)`/g, function (m, c) { codes.push(c); return "\u0001" + (codes.length - 1) + "\u0001"; });
+    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, txt, url) { return '<a href="' + url + '">' + txt + "</a>"; });
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    t = t.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    t = t.replace(/\u0001(\d+)\u0001/g, function (m, n) { return "<code>" + codes[Number(n)] + "</code>"; });
+    return t;
+  }
+  function buildList(items, start, indent) {
+    var ordered = items[start].ordered;
+    var html = ordered ? "<ol>" : "<ul>";
+    var i = start;
+    while (i < items.length && items[i].indent === indent && items[i].ordered === ordered) {
+      var content = inlineHtml(items[i].text);
+      i++;
+      if (i < items.length && items[i].indent > indent) {
+        var sub = buildList(items, i, items[i].indent);
+        content += sub.html;
+        i = sub.next;
+      }
+      html += "<li>" + content + "</li>";
+    }
+    html += ordered ? "</ol>" : "</ul>";
+    return { html: html, next: i };
+  }
+  function markdownToHtml(md) {
+    var lines = md.split("\n");
+    var html = [], i = 0, inFence = false, fenceBuf = [];
+    function isBlockStart(l) {
+      return /^\s*```/.test(l) || /^#{1,6}\s/.test(l) || /^#{1,6}\S/.test(l) || /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l) ||
+        /^\s*>/.test(l) || /^(\s*)([-*+]|\d+\.)\s+/.test(l) ||
+        (l.indexOf("|") >= 0 && i + 1 < lines.length && /^\|?[\s:\-\|]+\|?$/.test(lines[i + 1].trim()) && lines[i + 1].indexOf("-") >= 0);
+    }
+    while (i < lines.length) {
+      var line = lines[i];
+      if (/^\s*```/.test(line)) {
+        if (inFence) { html.push("<pre><code>" + escapeHtml(fenceBuf.join("\n")) + "</code></pre>"); fenceBuf = []; inFence = false; }
+        else { inFence = true; }
+        i++; continue;
+      }
+      if (inFence) { fenceBuf.push(line); i++; continue; }
+      if (line.trim() === "") { i++; continue; }
+      var hm = line.match(/^(#{1,6})\s+(.*)$/) || line.match(/^(#{1,6})(\S.*)$/);
+      if (hm) { var lvl = hm[1].length; html.push("<h" + lvl + ">" + inlineHtml(hm[2]) + "</h" + lvl + ">"); i++; continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { html.push("<hr>"); i++; continue; }
+      if (/^\s*>/.test(line)) {
+        var q = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+        html.push("<blockquote><p>" + inlineHtml(q.join("\n")).replace(/\n/g, "<br>") + "</p></blockquote>");
+        continue;
+      }
+      if (line.indexOf("|") >= 0 && i + 1 < lines.length && /^\|?[\s:\-\|]+\|?$/.test(lines[i + 1].trim()) && lines[i + 1].indexOf("-") >= 0) {
+        var rows = [];
+        while (i < lines.length && lines[i].indexOf("|") >= 0 && lines[i].trim() !== "") { rows.push(lines[i]); i++; }
+        var parseRow = function (r) { return r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); }); };
+        var head = parseRow(rows[0]);
+        var bodyRows = rows.slice(2).map(parseRow);
+        var th = head.map(function (c) { return "<th>" + inlineHtml(c) + "</th>"; }).join("");
+        var trs = bodyRows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + inlineHtml(c) + "</td>"; }).join("") + "</tr>"; }).join("");
+        html.push("<table><thead><tr>" + th + "</tr></thead><tbody>" + trs + "</tbody></table>");
+        continue;
+      }
+      if (/^(\s*)([-*+]|\d+\.)\s+/.test(line)) {
+        var items = [];
+        while (i < lines.length) {
+          var lm = lines[i].match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+          if (!lm) break;
+          items.push({ indent: lm[1].replace(/\t/g, "  ").length, ordered: /\d+\./.test(lm[2]), text: lm[3] });
+          i++;
+        }
+        var pos = 0;
+        while (pos < items.length) {
+          var built = buildList(items, pos, items[pos].indent);
+          html.push(built.html);
+          pos = built.next;
+        }
+        continue;
+      }
+      var para = [line];
+      i++;
+      while (i < lines.length && lines[i].trim() !== "" && !isBlockStart(lines[i])) { para.push(lines[i]); i++; }
+      html.push("<p>" + inlineHtml(para.join("\n")).replace(/\n/g, "<br>") + "</p>");
+    }
+    if (inFence) { html.push("<pre><code>" + escapeHtml(fenceBuf.join("\n")) + "</code></pre>"); }
+    return html.join("\n");
+  }
+  function convertBlog(text) {
+    var lines = String(text).split("\n").map(function (l) { return /^\s+$/.test(l) ? "" : l; });
+    var min = 7;
+    lines.forEach(function (l) {
+      var m = l.match(/^(#{1,6})(\s|\S)/);
+      if (m) min = Math.min(min, m[1].length);
+    });
+    var shift = min <= 6 ? (2 - min) : 0;
+    var outLines = lines.map(function (l) {
+      var m = l.match(/^(#{1,6})\s+(.*)$/) || l.match(/^(#{1,6})(\S.*)$/);
+      if (m) {
+        var lvl = Math.max(1, Math.min(6, m[1].length + shift));
+        return "#".repeat(lvl) + " " + m[2];
+      }
+      return l;
+    });
+    var md = outLines.join("\n").replace(/\n{3,}/g, "\n\n");
+    return { markdown: md, html: markdownToHtml(md) };
+  }
+
+  /* ---------- 設定JSON ---------- */
+  function exportSettings(state) {
+    return JSON.stringify({
+      app: "Humanize-Check", version: 1,
+      yurePairs: state.yurePairs, forbiddenWords: state.forbiddenWords,
+      xLimit: state.xLimit, noteTableToList: state.noteTableToList
+    }, null, 2);
+  }
+  function importSettings(json) {
+    var obj = JSON.parse(json);
+    if (!obj || !Array.isArray(obj.yurePairs)) throw new Error("設定ファイルの形式が違います");
+    var pairs = obj.yurePairs.map(function (p) {
+      if (!p || !Array.isArray(p.variants) || typeof p.canonical !== "string") throw new Error("表記ゆれ辞書の形式が違います");
+      return { variants: p.variants.map(String), canonical: String(p.canonical) };
+    });
+    var words = Array.isArray(obj.forbiddenWords) ? obj.forbiddenWords.map(String) : [];
+    var xLimit = (typeof obj.xLimit === "number" && obj.xLimit >= 20 && obj.xLimit <= 2000) ? obj.xLimit : 280;
+    return { yurePairs: pairs, forbiddenWords: words, xLimit: xLimit, noteTableToList: obj.noteTableToList !== false };
+  }
+
+  /* ---------- 一括解析（チェックボタン用） ---------- */
+  function analyze(text, state) {
+    return {
+      yure: checkYure(text, state.yurePairs),
+      forbidden: checkForbidden(text, state.forbiddenWords),
+      phrases: scanPhrases(text, AI_PHRASES),
+      rhythm: rhythmReport(text)
+    };
+  }
+
+  return {
+    AI_PHRASES: AI_PHRASES, DEFAULT_YURE: DEFAULT_YURE, TEIKEI: TEIKEI,
+    cpLen: cpLen, escapeHtml: escapeHtml, lineOf: lineOf, findAll: findAll,
+    scanPhrases: scanPhrases, rhythmReport: rhythmReport, splitSentences: splitSentences, detectEnding: detectEnding,
+    pairOccurrences: pairOccurrences, checkYure: checkYure, checkForbidden: checkForbidden,
+    buildReplacements: buildReplacements, previewHtml: previewHtml, applyReplacements: applyReplacements,
+    weightedLength: weightedLength, splitForX: splitForX, segmentGraphemes: segmentGraphemes,
+    convertNote: convertNote, convertBlog: convertBlog, markdownToHtml: markdownToHtml,
+    exportSettings: exportSettings, importSettings: importSettings, analyze: analyze
+  };
+})();
+</script>
+<script id="hc-ui">
+"use strict";
+(function () {
+  var HC = window.HC;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var SAMPLE_TEXT = [
+    "# AI原稿の手直しを速くする方法",
+    "",
+    "近年、AIで下書きを作る人が増え、注目されています。本記事では、公開前の手直しを速くする方法をご紹介します。",
+    "",
+    "## なぜ手直しに時間がかかるのか",
+    "",
+    "サーバ側の設定は変えていません。このサーバーは高速です。設定を整えることができます。作業の質を高めることができます。",
+    "まず、表記ゆれを探します。さらに、禁止ワードを探します。そのため、公開が遅れます。",
+    "",
+    "これは *大事な* 点です。コマンドは `run --fast` を使います。",
+    "",
+    "| 項目 | 時間 |",
+    "| --- | --- |",
+    "| 手直し | 30分 |",
+    "| 確認 | 10分 |",
+    "",
+    "---",
+    "",
+    "> 速く正確に仕上げることが大切です。",
+    "引用の直後の本文です。",
+    "",
+    "まとめると、この作業は必要不可欠です。いかがでしょうか。"
+  ].join("\n");
+
+  var state = {
+    yurePairs: JSON.parse(JSON.stringify(HC.DEFAULT_YURE)),
+    forbiddenWords: [],
+    xLimit: 280,
+    noteTableToList: true
+  };
+  var lastReplacements = null;
+  var undoStack = [];
+
+  /* ---------- 一時保存（localStorage。失敗しても本体は動く） ---------- */
+  function lsSave() {
+    try {
+      localStorage.setItem("hc-state", JSON.stringify({
+        yurePairs: state.yurePairs, forbiddenWords: state.forbiddenWords,
+        xLimit: state.xLimit, noteTableToList: state.noteTableToList,
+        input: $("inputText").value
+      }));
+    } catch (e) { /* 一時保存できない環境では何もしない */ }
+  }
+  function lsLoad() {
+    try {
+      var raw = localStorage.getItem("hc-state");
+      if (!raw) return;
+      var obj = JSON.parse(raw);
+      if (obj && Array.isArray(obj.yurePairs)) {
+        state.yurePairs = obj.yurePairs;
+        state.forbiddenWords = Array.isArray(obj.forbiddenWords) ? obj.forbiddenWords : [];
+        state.xLimit = obj.xLimit || 280;
+        state.noteTableToList = obj.noteTableToList !== false;
+        if (typeof obj.input === "string") $("inputText").value = obj.input;
+      }
+    } catch (e) { /* 読めない場合は初期値で続行 */ }
+  }
+
+  /* ---------- 辞書エディタ ---------- */
+  function renderDictEditor() {
+    var tb = $("yureTableBody");
+    tb.innerHTML = "";
+    state.yurePairs.forEach(function (pair, idx) {
+      var tr = document.createElement("tr");
+      var td1 = document.createElement("td");
+      var inp1 = document.createElement("input");
+      inp1.type = "text"; inp1.value = pair.variants.join(" / "); inp1.setAttribute("data-role", "variants"); inp1.setAttribute("data-idx", idx);
+      td1.appendChild(inp1);
+      var td2 = document.createElement("td");
+      var inp2 = document.createElement("input");
+      inp2.type = "text"; inp2.value = pair.canonical; inp2.setAttribute("data-role", "canonical"); inp2.setAttribute("data-idx", idx);
+      td2.appendChild(inp2);
+      var td3 = document.createElement("td");
+      var del = document.createElement("button");
+      del.type = "button"; del.textContent = "削除"; del.setAttribute("data-del", idx);
+      del.addEventListener("click", function () { readDictEditor(); state.yurePairs.splice(idx, 1); renderDictEditor(); lsSave(); });
+      td3.appendChild(del);
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+      tb.appendChild(tr);
+    });
+    tb.querySelectorAll("input").forEach(function (inp) {
+      inp.addEventListener("change", function () { readDictEditor(); lsSave(); });
+    });
+    $("forbiddenInput").value = state.forbiddenWords.join("\n");
+    $("xLimitInput").value = state.xLimit;
+    $("noteTableList").checked = state.noteTableToList;
+  }
+  function readDictEditor() {
+    var pairs = [];
+    $("yureTableBody").querySelectorAll("tr").forEach(function (tr) {
+      var v = tr.querySelector('[data-role="variants"]').value;
+      var c = tr.querySelector('[data-role="canonical"]').value.trim();
+      var variants = v.split("/").map(function (s) { return s.trim(); }).filter(function (s) { return s !== ""; });
+      if (variants.length && c) {
+        if (variants.indexOf(c) < 0) variants.push(c);
+        pairs.push({ variants: variants, canonical: c });
+      }
+    });
+    state.yurePairs = pairs;
+    state.forbiddenWords = $("forbiddenInput").value.split("\n").map(function (s) { return s.trim(); }).filter(function (s) { return s !== ""; });
+    var xl = parseInt($("xLimitInput").value, 10);
+    state.xLimit = (xl >= 20 && xl <= 2000) ? xl : 280;
+    state.noteTableToList = $("noteTableList").checked;
+  }
+
+  /* ---------- 入力まわり ---------- */
+  function updateInputMeta() {
+    $("inputMeta").textContent = HC.cpLen($("inputText").value) + " 字";
+  }
+  $("inputText").addEventListener("input", function () { updateInputMeta(); lsSave(); });
+  $("btnSample").addEventListener("click", function () {
+    $("inputText").value = SAMPLE_TEXT;
+    updateInputMeta(); lsSave();
+  });
+  $("btnClearInput").addEventListener("click", function () {
+    $("inputText").value = "";
+    updateInputMeta(); lsSave();
+  });
+  $("fileInput").addEventListener("change", function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { $("inputText").value = String(reader.result || ""); updateInputMeta(); lsSave(); };
+    reader.readAsText(f);
+  });
+
+  /* ---------- チェック ---------- */
+  $("btnCheck").addEventListener("click", function () {
+    readDictEditor(); lsSave();
+    var text = $("inputText").value;
+    var r = HC.analyze(text, state);
+    var html = "";
+    html += "<h3>表記ゆれ（" + r.yure.length + "件）</h3>";
+    if (r.yure.length) {
+      html += '<ul class="results">' + r.yure.map(function (d) {
+        return "<li>" + d.line + "行目：「" + HC.escapeHtml(d.word) + "」→ 統一形「" + HC.escapeHtml(d.candidate) + "」</li>";
+      }).join("") + "</ul>";
+    } else { html += '<p class="small">検出なし</p>'; }
+    html += "<h3>禁止ワード（" + r.forbidden.length + "件）</h3>";
+    if (r.forbidden.length) {
+      html += '<ul class="results">' + r.forbidden.map(function (d) {
+        return "<li>" + d.line + "行目：「" + HC.escapeHtml(d.word) + "」（禁止ワード）</li>";
+      }).join("") + "</ul>";
+    } else { html += '<p class="small">検出なし</p>'; }
+    html += "<h3>AI言い回し検出（補助）：" + r.phrases.total + "件／密度 1000字あたり " + r.phrases.density.toFixed(1) + " 件</h3>";
+    if (r.phrases.hits.length) {
+      html += '<ul class="results">' + r.phrases.hits.map(function (h) {
+        return "<li>「" + HC.escapeHtml(h.phrase) + "」×" + h.count + "（" + h.lines.join(", ") + "行目）<br><span class=\"small\">→ " + HC.escapeHtml(h.hint) + "</span></li>";
+      }).join("") + "</ul>";
+    } else { html += '<p class="small">検出なし</p>'; }
+    html += "<h3>文章のリズム（補助）</h3>";
+    if (r.rhythm) {
+      var rh = r.rhythm;
+      html += '<p class="metric">文の数：' + rh.count + "／文長の変動係数：" + rh.cv.toFixed(2) + "／同じ語尾の最大連続：" + rh.maxRun + "文／文末の種類：" + rh.endingTypes.length + "種類</p>";
+      html += '<p class="metric verdict">' + (rh.needsFix ? "目安判定：要手直し（変動係数0.30未満、または同じ語尾が3文以上連続）" : "目安判定：問題なし") + "</p>";
+    } else {
+      html += '<p class="small">文が見つかりませんでした。</p>';
+    }
+    $("checkResults").innerHTML = html;
+  });
+
+  /* ---------- 一括置換 ---------- */
+  $("btnPreview").addEventListener("click", function () {
+    readDictEditor(); lsSave();
+    var text = $("inputText").value;
+    lastReplacements = HC.buildReplacements(text, state.yurePairs, HC.TEIKEI);
+    var box = $("diffPreview");
+    if (lastReplacements.length === 0) {
+      box.classList.remove("hidden");
+      box.innerHTML = "<span class=\"small\">置換候補はありませんでした。</span>";
+      $("btnApplyReplace").disabled = true;
+      $("btnCancelPreview").disabled = true;
+      $("replaceMeta").textContent = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML = HC.previewHtml(text, lastReplacements);
+    $("btnApplyReplace").disabled = false;
+    $("btnCancelPreview").disabled = false;
+    $("replaceMeta").textContent = "置換候補 " + lastReplacements.length + " 件（赤＝置換前／緑＝置換後）";
+  });
+  $("btnApplyReplace").addEventListener("click", function () {
+    if (!lastReplacements) return;
+    var text = $("inputText").value;
+    undoStack.push(text);
+    $("inputText").value = HC.applyReplacements(text, lastReplacements);
+    lastReplacements = null;
+    $("diffPreview").classList.add("hidden");
+    $("diffPreview").innerHTML = "";
+    $("btnApplyReplace").disabled = true;
+    $("btnCancelPreview").disabled = true;
+    $("btnUndo").disabled = false;
+    $("replaceMeta").textContent = "一括置換を実行しました。「元に戻す」で取り消せます。";
+    updateInputMeta(); lsSave();
+  });
+  $("btnCancelPreview").addEventListener("click", function () {
+    lastReplacements = null;
+    $("diffPreview").classList.add("hidden");
+    $("diffPreview").innerHTML = "";
+    $("btnApplyReplace").disabled = true;
+    $("btnCancelPreview").disabled = true;
+    $("replaceMeta").textContent = "";
+  });
+  $("btnUndo").addEventListener("click", function () {
+    if (!undoStack.length) return;
+    $("inputText").value = undoStack.pop();
+    $("btnUndo").disabled = undoStack.length === 0;
+    $("replaceMeta").textContent = "置換前の状態に戻しました。";
+    updateInputMeta(); lsSave();
+  });
+
+  /* ---------- 変換 ---------- */
+  $("formatSelect").addEventListener("change", function () {
+    $("xCountNote").classList.toggle("hidden", $("formatSelect").value !== "x");
+  });
+  $("btnConvert").addEventListener("click", function () {
+    readDictEditor(); lsSave();
+    var text = $("inputText").value;
+    var fmt = $("formatSelect").value;
+    var warnUl = $("convertWarnings");
+    warnUl.innerHTML = "";
+    $("xPosts").innerHTML = "";
+    if (fmt === "note") {
+      var r = HC.convertNote(text, { tableToList: state.noteTableToList });
+      $("outputText").value = r.text;
+      r.warnings.forEach(function (w) {
+        var li = document.createElement("li");
+        li.textContent = w.message;
+        warnUl.appendChild(li);
+      });
+    } else if (fmt === "x") {
+      var xr = HC.splitForX(text, state.xLimit);
+      $("outputText").value = xr.posts.join("\n\n");
+      xr.posts.forEach(function (p, i) {
+        var div = document.createElement("div");
+        div.className = "xpost";
+        var body = document.createElement("div");
+        body.textContent = p;
+        var cnt = document.createElement("div");
+        cnt.className = "cnt";
+        cnt.textContent = "目安カウント " + xr.counts[i] + " / " + state.xLimit;
+        div.appendChild(body); div.appendChild(cnt);
+        $("xPosts").appendChild(div);
+      });
+      if (xr.posts.length === 0) { $("outputText").value = ""; }
+    } else if (fmt === "blog") {
+      $("outputText").value = HC.convertBlog(text).markdown;
+    } else if (fmt === "bloghtml") {
+      $("outputText").value = HC.convertBlog(text).html;
+    }
+  });
+  $("btnCopy").addEventListener("click", function () {
+    var out = $("outputText");
+    var done = function () { $("settingsMeta").textContent = "変換結果をコピーしました。"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(out.value).then(done, function () {
+        out.select();
+        try { document.execCommand("copy"); } catch (e) { /* noop */ }
+        done();
+      });
+    } else {
+      out.select();
+      try { document.execCommand("copy"); } catch (e) { /* noop */ }
+      done();
+    }
+  });
+  $("btnDownload").addEventListener("click", function () {
+    try {
+      var fmt = $("formatSelect").value;
+      var ext = fmt === "bloghtml" ? "html" : "txt";
+      var blob = new Blob([$("outputText").value], { type: "text/plain;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "humanize-check-output." + ext;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+    } catch (e) {
+      $("settingsMeta").textContent = "ダウンロードに失敗しました。結果をコピーして保存してください。";
+    }
+  });
+
+  /* ---------- 辞書追加・設定JSON ---------- */
+  $("btnAddYure").addEventListener("click", function () {
+    readDictEditor();
+    state.yurePairs.push({ variants: ["", ""], canonical: "" });
+    renderDictEditor();
+  });
+  $("forbiddenInput").addEventListener("change", function () { readDictEditor(); lsSave(); });
+  $("xLimitInput").addEventListener("change", function () { readDictEditor(); lsSave(); });
+  $("noteTableList").addEventListener("change", function () { readDictEditor(); lsSave(); });
+  $("btnExport").addEventListener("click", function () {
+    readDictEditor(); lsSave();
+    try {
+      var blob = new Blob([HC.exportSettings(state)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "humanize-check-settings.json";
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+      $("settingsMeta").textContent = "設定JSONを書き出しました。";
+    } catch (e) {
+      $("settingsMeta").textContent = "書き出しに失敗しました。";
+    }
+  });
+  $("importFile").addEventListener("change", function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var s = HC.importSettings(String(reader.result || ""));
+        state.yurePairs = s.yurePairs;
+        state.forbiddenWords = s.forbiddenWords;
+        state.xLimit = s.xLimit;
+        state.noteTableToList = s.noteTableToList;
+        renderDictEditor(); lsSave();
+        $("settingsMeta").textContent = "設定JSONを読み込みました。";
+      } catch (e) {
+        $("settingsMeta").textContent = "読み込みに失敗しました：" + e.message;
+      }
+    };
+    reader.readAsText(f);
+  });
+
+  /* ---------- 初期化 ---------- */
+  lsLoad();
+  renderDictEditor();
+  updateInputMeta();
+})();
+</script>
+
+<script>
+/* 体験版デモ用：サンプル固定・辞書編集と設定JSONの無効化 */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  $("btnSample").click();
+  $("inputText").readOnly = true;
+  ["btnSample", "btnClearInput", "fileInput", "btnAddYure", "btnExport", "importFile", "forbiddenInput"].forEach(function (id) {
+    var el = $(id); if (el) el.disabled = true;
+  });
+  document.querySelectorAll("#yureTableBody input, #yureTableBody button").forEach(function (el) { el.disabled = true; });
+})();
+</script>
+</body>
+</html>
