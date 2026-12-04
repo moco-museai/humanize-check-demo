@@ -41,25 +41,30 @@
   .hidden { display:none; }
   .small { font-size:12px; color:#5b6472; }
   details summary { cursor:pointer; font-size:14px; }
+mark.hl-phrase{background:#fde68a;}
+mark.hl-yure{background:#bfdbfe;}
+mark.hl-forbidden{background:#fecaca;}
+.hlview{margin-top:12px;border-top:1px solid #e5e7eb;padding-top:8px;}
+.hlview.hltext{line-height:1.8;}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Humanize-Check <span style="font-size:14px;color:#2563eb">体験版デモ</span></h1>
-  <p class="sub">AI原稿の「公開前の手直し」を一括処理する、高速整形＆チェックツールの体験版デモです。チェック → 一括置換 → 媒体別の書き出し、の流れをそのまま試せます。</p>
+  <p class="sub">AI原稿の「公開前の手直し」を一括処理する、高速整形＆チェックツールの体験版デモです。自分の文章（500字まで）を貼って、検出箇所のハイライト表示を試せます。</p>
   <div class="notice"><strong>動作環境：PCブラウザ専用（Windows / Mac）・スマホ非対応です。</strong>処理はすべてお使いの端末の中で完結し、原稿がサーバーへ送信されることはありません。</div>
-  <div class="notice" style="background:#eef4ff;border-color:#b9cdf5"><strong>これはWeb体験版デモです。</strong>原稿はサンプル固定（編集できません）で、辞書は一部のみ搭載しています。製品版では、自分の原稿を自由に貼り付けでき、辞書の全量＋編集・保存（JSON）が使えます。<br>製品版（note有料記事・¥500／買い切り・追記型）はこちら：<a href="https://note.com/tamanegi_tomato/n/n9703ddee50d4" target="_blank" rel="noopener">note販売記事（¥500／買い切り・追記型）はこちら</a></div>
-  
+ <div class="notice" style="background:#eef4ff;border-color:#b9cdf5"><strong>これはWeb体験版デモです。</strong>自分の文章（500字まで）を貼ってチェックできます。検出箇所をハイライト表示します。修正案の表示・一括置換・媒体別書き出し・辞書編集は製品版の機能です。辞書は一部のみ搭載しています（AIフレーズ15語・表記ゆれ6組）。<br>製品版（note有料記事・¥500／買い切り・追記型）はこちら：<a href="https://note.com/tamanegi_tomato/n/n9703ddee50d4" target="_blank" rel="noopener">note販売記事（¥500／買い切り・追記型）はこちら</a></div>
+ 
 
   <div class="card">
-    <h2>1. 原稿（体験版デモではサンプル固定）</h2>
-    <textarea id="inputText" readonly placeholder="体験版デモではサンプル原稿が固定で入っています"></textarea>
-    <p class="small">体験版デモでは原稿はサンプル固定で、編集・ファイル読み込みはできません。製品版では自分の原稿の貼り付けと .md / .txt ファイルの読み込みができます。</p>
+    <h2>1. 原稿を入れる（500字まで）</h2>
+    <textarea id="inputText" placeholder="自分の文章（500字まで）を貼り付けてください。「サンプル原稿を入れる」ボタンでも試せます"></textarea>
+ <p class="small">体験版デモでは500字までの文章をチェックできます。ファイル読み込みはできません。製品版は文字数制限なし・ファイル読み込み可です。</p>
     <div class="row">
       <button id="btnSample" type="button">サンプル原稿を入れる</button>
       <label>ファイルから読む（.md / .txt）<input type="file" id="fileInput" accept=".md,.txt,text/plain,text/markdown"></label>
       <button id="btnClearInput" type="button">クリア</button>
-      <span class="meta" id="inputMeta">0 字</span>
+      <span class="meta" id="inputMeta">0 / 500字</span> <span class="meta" id="inputLimitMsg"></span>
     </div>
   </div>
 
@@ -67,7 +72,7 @@
     <h2>2. チェックする（表記ゆれ・禁止ワード／AI言い回し）</h2>
     <div class="row">
       <button id="btnCheck" class="primary" type="button">チェックする</button>
-      <span class="meta">体験版デモの辞書は一部のみ・編集不可です（製品版は全量＋編集・保存が可能）</span>
+      <span class="meta">検出箇所をハイライト表示します。修正案の表示は製品版の機能です</span>
     </div>
     <div id="checkResults"><p class="small">まだチェックしていません。</p></div>
   </div>
@@ -75,6 +80,7 @@
   <div class="card">
     <h2>3. 一括置換（差分プレビュー付き）</h2>
     <p class="small">対象は安全な置換だけです：表記ゆれの統一形への置換と、冗長な定型句の短縮。プレビューで差分を確認してから実行します。実行後は「元に戻す」で取り消せます。</p>
+ <p class="small"><strong>体験版デモでは一括置換は使えません（製品版の機能です）。</strong></p>
     <div class="row">
       <button id="btnPreview" class="primary" type="button">置換プレビューを作る</button>
       <button id="btnApplyReplace" type="button" disabled>この内容で一括置換する</button>
@@ -87,6 +93,7 @@
 
   <div class="card">
     <h2>4. 媒体別に書き出す</h2>
+ <p class="small"><strong>体験版デモでは媒体別書き出しは使えません（製品版の機能です）。</strong></p>
     <div class="row">
       <label>形式
         <select id="formatSelect">
@@ -108,7 +115,7 @@
 
   <div class="card">
     <h2>辞書と設定（体験版デモでは参照のみ）</h2>
-    <p class="small">体験版デモでは辞書は一部のみを表示し、編集・追加・JSON保存はできません。製品版では辞書の全量（AIフレーズ50語・表記ゆれ20組）が使え、自由に編集・保存できます。</p>
+ <p class="small">体験版デモでは辞書は一部のみを表示し、編集・追加・JSON保存はできません。製品版では辞書の全量（AIフレーズ50語・表記ゆれ20組）が使え、自由に編集・保存できます。</p>
     <h3>表記ゆれ辞書（ゆれの組 → 統一形）</h3>
     <p class="small">同じ文書の中に複数の表記が混在しているときだけ検出します。行の追加・削除ができます。</p>
     <table class="dict">
@@ -132,13 +139,19 @@
     <p class="meta" id="settingsMeta"></p>
   </div>
 
-  <div class="card" style="text-align:center">
-    <p style="margin:4px 0"><strong>製品版『Humanize-Check』</strong>（note有料記事・¥500／買い切り・追記型）</p>
-    <p class="small" style="margin:4px 0">自分の原稿をそのまま貼り付け／ファイル読み込み、辞書の全量＋編集・保存（JSON）に対応。処理は端末内で完結し、外部送信はしません。</p>
-    <p style="margin:8px 0 4px"><a href="https://note.com/tamanegi_tomato/n/n9703ddee50d4" target="_blank" rel="noopener">note販売記事（¥500／買い切り・追記型）はこちら</a></p>
-  </div>
+  <div class="card">
+ <h2>追加辞書・機能リクエスト</h2>
+ <p class="small">「この語句も検出してほしい」「こんな機能がほしい」——体験版デモや製品版へのご要望はこちらからどうぞ。いただいた声は今後の追記・改善の参考にします。</p>
+ <p style="margin:8px 0 4px"><a href="https://docs.google.com/forms/d/e/1FAIpQLScR8uw8Nz8tUBbl9uuWa3Kpr_zUcyOZMJ6iHdx1ODoT0U9TAQ/viewform?usp=publish-editor" target="_blank" rel="noopener">追加辞書・機能リクエスト フォームはこちら</a></p>
+ </div>
 
-  <p class="small">Humanize-Check（仮題）｜ AI言い回しの検出は補助機能です。検出結果を見て直すかどうかは、書き手ご自身の判断にお任せしています。</p>
+ <div class="card" style="text-align:center">
+ <p style="margin:4px 0"><strong>製品版『Humanize-Check』</strong>（note有料記事・¥500／買い切り・追記型）</p>
+ <p class="small" style="margin:4px 0">自分の原稿をそのまま貼り付け／ファイル読み込み、辞書の全量＋編集・保存（JSON）に対応。処理は端末内で完結し、外部送信はしません。</p>
+ <p style="margin:8px 0 4px"><a href="https://note.com/tamanegi_tomato/n/n9703ddee50d4" target="_blank" rel="noopener">note販売記事（¥500／買い切り・追記型）はこちら</a></p>
+ </div>
+
+ <p class="small">Humanize-Check（仮題）｜ AI言い回しの検出は補助機能です。検出結果を見て直すかどうかは、書き手ご自身の判断にお任せしています。</p>
 </div>
 
 <script id="hc-core">
@@ -1050,15 +1063,77 @@ window.HC = (function () {
 </script>
 
 <script>
-/* 体験版デモ用：サンプル固定・辞書編集と設定JSONの無効化 */
+/* 体験版デモ用：任意テキスト500字まで・検出ハイライトのみ・辞書編集と設定JSONの無効化 */
 (function () {
-  var $ = function (id) { return document.getElementById(id); };
-  $("btnSample").click();
-  $("inputText").readOnly = true;
-  ["btnSample", "btnClearInput", "fileInput", "btnAddYure", "btnExport", "importFile", "forbiddenInput"].forEach(function (id) {
-    var el = $(id); if (el) el.disabled = true;
-  });
-  document.querySelectorAll("#yureTableBody input, #yureTableBody button").forEach(function (el) { el.disabled = true; });
+var $ = function (id) { return document.getElementById(id);};
+var MAX = 500;
+function demoMeta() {
+$("inputMeta").textContent = HC.cpLen($("inputText").value) + " / " + MAX + "字";
+}
+function enforceLimit() {
+var el = $("inputText");
+if (HC.cpLen(el.value) > MAX) {
+el.value = Array.from(el.value).slice(0, MAX).join("");
+$("inputLimitMsg").textContent = "500字を超えた分は切り捨てました（製品版は文字数制限なし）。";
+} else {
+$("inputLimitMsg").textContent = "";
+}
+demoMeta();
+}
+$("inputText").addEventListener("input", enforceLimit);
+$("btnSample").click();
+enforceLimit();
+/* 任意テキスト入力は許可（readonlyにしない）。ファイル読込・辞書編集・設定JSONは無効のまま */
+["fileInput", "btnAddYure", "btnExport", "importFile", "forbiddenInput"].forEach(function (id) {
+var el = $(id); if (el) el.disabled = true;
+});
+document.querySelectorAll("#yureTableBody input, #yureTableBody button").forEach(function (el) { el.disabled = true;});
+/* 修正案・一括置換・媒体別書き出しは製品版の機能：デモでは無効化 */
+["btnPreview", "btnApplyReplace", "btnCancelPreview", "btnUndo", "btnConvert", "btnCopy", "btnDownload"].forEach(function (id) {
+var el = $(id); if (el) el.disabled = true;
+});
+/* チェック後：修正案ヒントを除去し、検出箇所ハイライトを表示する */
+$("btnCheck").addEventListener("click", function () {
+document.querySelectorAll("#checkResults li span.small").forEach(function (el) {
+var br = el.previousSibling;
+if (br && br.nodeName === "BR") br.remove();
+el.remove();
+});
+renderHighlights();
+});
+function renderHighlights() {
+var text = $("inputText").value;
+var r = HC.analyze(text, { yurePairs: HC.DEFAULT_YURE, forbiddenWords: [], xLimit: 280, noteTableToList: true});
+var spans = [];
+r.yure.forEach(function (d) { spans.push({ start: d.index, end: d.index + d.word.length, cls: "hl-yure"});});
+r.forbidden.forEach(function (d) { spans.push({ start: d.index, end: d.index + d.word.length, cls: "hl-forbidden"});});
+r.phrases.hits.forEach(function (h) {
+HC.findAll(text, h.phrase).forEach(function (i) { spans.push({ start: i, end: i + h.phrase.length, cls: "hl-phrase"});});
+});
+spans.sort(function (a, b) { return (a.start - b.start) || ((b.end - b.start) - (a.end - a.start));});
+var kept = [], lastEnd = -1;
+spans.forEach(function (s) { if (s.start >= lastEnd) { kept.push(s); lastEnd = s.end;}});
+var out = "", pos = 0;
+kept.forEach(function (s) {
+out += HC.escapeHtml(text.slice(pos, s.start));
+out += '<mark class="' + s.cls + '">' + HC.escapeHtml(text.slice(s.start, s.end)) + "</mark>";
+pos = s.end;
+});
+out += HC.escapeHtml(text.slice(pos));
+    out = out.replace(/\n/g, "<br>");
+var box = $("demoHighlights");
+if (!box) {
+box = document.createElement("div");
+box.id = "demoHighlights";
+box.className = "hlview";
+var anchor = $("checkResults");
+anchor.parentNode.insertBefore(box, anchor.nextSibling);
+}
+var total = r.yure.length + r.forbidden.length + r.phrases.total;
+box.innerHTML = "<h3>検出箇所ハイライト（" + total + "件）</h3>"
++ (total? '<p class="hltext">' + out + "</p>": '<p class="small">検出はありませんでした。</p>')
++ '<p class="small">黄色＝AI言い回し／青＝表記ゆれ／赤＝禁止ワード。修正案の表示・一括置換は製品版の機能です。</p>';
+}
 })();
 </script>
 </body>
